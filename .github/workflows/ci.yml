@@ -13,7 +13,7 @@ jobs:
     # official image is the same one used for local runs.
     container: swift:6.4.1-noble
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: swift test
         working-directory: Packages/StreetTrackerCore
         run: swift test
@@ -22,7 +22,7 @@ jobs:
     name: Full app build (macOS simulator, no signing)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -39,7 +39,7 @@ jobs:
     name: UI tests + screenshots (simulator, demo walk)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -77,7 +77,7 @@ jobs:
                       os.remove(path)
           PY
           ls -la screenshots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots

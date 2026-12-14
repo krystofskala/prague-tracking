@@ -25,7 +25,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: XcodeGen
         run: |
@@ -56,7 +56,7 @@ jobs:
           zip -qry PragueStreetTracker.ipa Payload
           ls -lh PragueStreetTracker.ipa
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: PragueStreetTracker-ipa
           path: PragueStreetTracker.ipa

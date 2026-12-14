@@ -455,6 +455,7 @@ final class TrackingViewModel: ObservableObject {
                 course: -1, speed: 1.3, timestamp: start.addingTimeInterval(3 * Double(i))
             ))
         }
+        if !logPoints { lastLocation = routeBuffer.last?.last }
         isTracking = true
         publishRoute(force: true)
     }

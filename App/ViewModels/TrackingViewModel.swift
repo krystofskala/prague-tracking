@@ -116,6 +116,9 @@ final class TrackingViewModel: ObservableObject {
             piece.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }
         }
         self.routeBuffer = savedRoute.map(Self.thinned)
+        // Every UI test launches the demo again; playing it a second time
+        // would log an overlapping copy and inflate the walk.
+        let demoAlreadyLogged = !savedRoute.isEmpty
         self.todaysRoute = routeBuffer
         trackLog.appendEvent("start_appky", launchedForLocation ? "iOS appku znovu spustil kvůli poloze" : "spuštěno")
 
@@ -169,7 +172,7 @@ final class TrackingViewModel: ObservableObject {
             isLoadingStreets = false
             // First start with E4: work out the walked pieces from the log.
             if savedPieces == nil || rebuildAgain, !demo { rebuildCoverage() }
-            if demo { playDemoWalk() }
+            if demo { playDemoWalk(logPoints: !demoAlreadyLogged) }
             syncWalks()
         }
         walkMeta = walkLibrary.loadMeta()
@@ -442,8 +445,8 @@ final class TrackingViewModel: ObservableObject {
         syncWalks()
     }
 
-    private func playDemoWalk() {
-        let route = DemoWalk.route(in: graph)
+    private func playDemoWalk(logPoints: Bool) {
+        let route = logPoints ? DemoWalk.route(in: graph) : []
         let start = Date().addingTimeInterval(-3 * Double(route.count))
         for (i, coord) in route.enumerated() {
             handle(location: CLLocation(

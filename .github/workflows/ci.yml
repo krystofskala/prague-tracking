@@ -9,11 +9,11 @@ jobs:
   core-tests:
     name: StreetTrackerCore unit tests (Linux, fast)
     runs-on: ubuntu-latest
+    # setup-swift stopped supporting the runner's Ubuntu (26.04); the
+    # official image is the same one used for local runs.
+    container: swift:6.4.1-noble
     steps:
       - uses: actions/checkout@v4
-      - uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "5.10"
       - name: swift test
         working-directory: Packages/StreetTrackerCore
         run: swift test

@@ -103,8 +103,9 @@ final class TrackingViewModel: ObservableObject {
     init(launchedForLocation: Bool = false, demo: Bool = false) {
         self.isDemo = demo
         // iOS gives an app it relaunched for a walk only a few seconds to
-        // take its background session back, so start location before
-        // reading anything from disk; fixes are handled once init is done.
+        // take its background session back, so the background session and
+        // significant changes start before anything is read from disk; live
+        // updates (and their handlers) run once launch finishes.
         let tracker = LocationTracker()
         let resume = !demo && UserDefaults.standard.bool(forKey: Self.trackingKey)
         if resume { tracker.startTracking() }
@@ -126,7 +127,11 @@ final class TrackingViewModel: ObservableObject {
         // would log an overlapping copy and inflate the walk.
         let demoAlreadyLogged = !savedRoute.isEmpty
         self.todaysRoute = routeBuffer
-        trackLog.appendEvent("start_appky", launchedForLocation ? "iOS appku znovu spustil kvůli poloze" : "spuštěno")
+        // iOS may not pass the location launch option when it brings back a
+        // background session, so also log a launch with no screen.
+        let inBackground = UIApplication.shared.applicationState == .background
+        trackLog.appendEvent("start_appky", launchedForLocation ? "iOS appku znovu spustil kvůli poloze"
+            : inBackground ? "spuštěno na pozadí" : "spuštěno")
 
         locationTracker.onLocation = { [weak self] location in
             self?.handle(location: location)

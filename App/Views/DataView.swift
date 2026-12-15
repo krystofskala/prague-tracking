@@ -63,7 +63,7 @@ struct DataView: View {
                     } header: {
                         Text("Zkouška nahrávání")
                     } footer: {
-                        Text("Appka spadne jako při chybě. Pak jdi 500 m bez otevírání appky. Když se nahrávání vrátí samo, trasa bude v mapě a v deníku „test_pad“ a „iOS appku znovu spustil kvůli poloze“.")
+                        Text("Appka spadne jako při chybě. Pak jdi 500 m bez otevírání appky. Když se nahrávání vrátí samo, trasa po pádu bude v mapě a v deníku „test_pad“, pak „start_appky“ (kvůli poloze nebo na pozadí).")
                     }
                     .confirmationDialog("Appka se hned zavře. Pak jdi 500 m a appku neotvírej.", isPresented: $confirmCrash, titleVisibility: .visible) {
                         Button("Simulovat pád", role: .destructive) { viewModel.simulateCrash() }

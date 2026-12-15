@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 import Combine
 import UIKit
+import UserNotifications
 import StreetTrackerCore
 
 @MainActor
@@ -86,6 +87,11 @@ final class TrackingViewModel: ObservableObject {
     private var wasLowPower = false
     private let persistence: CoveragePersistence
     private let trackLog = TrackLog()
+    /// Recording was found stalled in the background; restart location the
+    /// next time the app is opened.
+    private var stalled = false
+    /// iOS gives a background relaunch about 30 s with a background task.
+    private static let stallCheckDelay: TimeInterval = 20
     private let walkLibrary = WalkLibrary()
     private let obsidian = ObsidianExport()
     private var lastWalkSync = Date.distantPast
@@ -153,6 +159,8 @@ final class TrackingViewModel: ObservableObject {
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in
+                self?.resumeIfStalled()
+                self?.askForNotifications()
                 self?.publishRoute(force: true)
                 self?.syncWalks()
             }
@@ -160,6 +168,7 @@ final class TrackingViewModel: ObservableObject {
 
         // Location already runs; this adds motion, the flag and the log line.
         if resume { startTracking() }
+        if resume, launchedForLocation || inBackground { checkForStall() }
 
         // Parsing ~13 MB of Prague streets, tagging districts and building
         // the spatial index takes a second or two; doing it here on the main
@@ -508,6 +517,7 @@ final class TrackingViewModel: ObservableObject {
             syncWalks()
         } else {
             startTracking()
+            askForNotifications()
         }
     }
 
@@ -520,6 +530,53 @@ final class TrackingViewModel: ObservableObject {
         isTracking = true
         UserDefaults.standard.set(true, forKey: Self.trackingKey)
         trackLog.appendEvent("sber", "spuštěno")
+    }
+
+    /// After a restart iOS wakes the app by significant changes only, and a
+    /// background session cannot start from the background, so nothing is
+    /// recorded until the app is opened. Say so instead of staying silent.
+    private func checkForStall() {
+        // Without a background task iOS suspends the app after a few
+        // seconds and the check would only run at the next wake-up.
+        var task = UIBackgroundTaskIdentifier.invalid
+        let end = {
+            guard task != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        // Ended early if iOS runs out of time; an unended task gets the app killed.
+        task = UIApplication.shared.beginBackgroundTask(withName: "kontrola-nahravani") { end() }
+        Task { [weak self] in
+            defer { end() }
+            try? await Task.sleep(nanoseconds: UInt64(Self.stallCheckDelay * 1_000_000_000))
+            guard let self, self.isTracking, !self.locationTracker.isDelivering,
+                  UIApplication.shared.applicationState != .active else { return }
+            self.stalled = true
+            self.trackLog.appendEvent("preruseno", "probuzeno polohou, ale nahrávání neběží – notifikace")
+            let content = UNMutableNotificationContent()
+            content.title = "Nahrávání se přerušilo"
+            content.body = "Klepni a nahrávání procházky poběží dál."
+            content.sound = .default
+            try? await UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: "nahravani-preruseno", content: content, trigger: nil))
+        }
+    }
+
+    /// For the "recording stopped" notice; asked while recording and on
+    /// screen (also for walks started before this version). iOS asks once.
+    private func askForNotifications() {
+        guard isTracking, !isDemo else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    /// Opened after a stall: start location again from the foreground,
+    /// where iOS allows a new background session.
+    private func resumeIfStalled() {
+        guard stalled, isTracking, !isDemo else { return }
+        stalled = false
+        locationTracker.stopTracking()
+        locationTracker.startTracking()
+        trackLog.appendEvent("sber", "obnoveno po otevření")
     }
 
     /// Test of M3: ends the app the way a crash does, which iOS relaunches

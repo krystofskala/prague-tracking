@@ -43,6 +43,10 @@ struct ContentView: View {
                     Text(verbatim: "Nahrávám trasu · \(viewModel.loggedPoints) bodů (Soubory › Prague Streets › trasy)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    // A swipe-up close is the one end iOS never brings the app back from.
+                    Text("Nezavírej appku švihnutím nahoru, nahrávání by se zastavilo.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                 }
 
                 if viewModel.isLoadingStreets {

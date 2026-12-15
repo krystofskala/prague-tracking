@@ -27,6 +27,9 @@ final class LocationTracker: NSObject, ObservableObject {
     private var wasStationary = false
     /// Last iOS diagnosis of why fixes may not come; logged only on change.
     private var lastDiagnosis = ""
+    /// iOS delivered a fix, or said it paused GPS because you stand still,
+    /// since tracking started: either way recording works.
+    private(set) var isDelivering = false
 
     override init() {
         authorizationStatus = manager.authorizationStatus
@@ -41,6 +44,7 @@ final class LocationTracker: NSObject, ObservableObject {
     func startTracking() {
         guard !isTracking else { return }
         isTracking = true
+        isDelivering = false
         backgroundSession = CLBackgroundActivitySession()
         manager.startMonitoringSignificantLocationChanges()
         updatesTask = Task { [weak self] in
@@ -64,6 +68,7 @@ final class LocationTracker: NSObject, ObservableObject {
     }
 
     private func receive(_ update: CLLocationUpdate) {
+        if update.location != nil || update.isStationary { isDelivering = true }
         if update.isStationary != wasStationary {
             wasStationary = update.isStationary
             // iOS pauses GPS by itself while you stand still.

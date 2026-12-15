@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct DataView: View {
     @EnvironmentObject private var viewModel: TrackingViewModel
     @State private var picking: Picking?
+    @State private var confirmCrash = false
 
     private enum Picking: Identifiable {
         case obsidian, restore, gpx
@@ -54,6 +55,19 @@ struct DataView: View {
                     Text("Pokrytí")
                 } footer: {
                     Text("Projde znovu všechny uložené body (od 26. 10.) podle nejnovějších pravidel. Úpravy procházek a ručně označené ulice zůstanou.")
+                }
+
+                if viewModel.isTracking, !viewModel.isDemo {
+                    Section {
+                        Button("Simulovat pád", role: .destructive) { confirmCrash = true }
+                    } header: {
+                        Text("Zkouška nahrávání")
+                    } footer: {
+                        Text("Appka spadne jako při chybě. Pak jdi 500 m bez otevírání appky. Když se nahrávání vrátí samo, trasa bude v mapě a v deníku „test_pad“ a „iOS appku znovu spustil kvůli poloze“.")
+                    }
+                    .confirmationDialog("Appka se hned zavře. Pak jdi 500 m a appku neotvírej.", isPresented: $confirmCrash, titleVisibility: .visible) {
+                        Button("Simulovat pád", role: .destructive) { viewModel.simulateCrash() }
+                    }
                 }
 
                 if let status = viewModel.dataStatus {

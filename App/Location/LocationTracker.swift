@@ -25,6 +25,8 @@ final class LocationTracker: NSObject, ObservableObject {
     private var backgroundSession: CLBackgroundActivitySession?
     private var updatesTask: Task<Void, Never>?
     private var wasStationary = false
+    /// Last iOS diagnosis of why fixes may not come; logged only on change.
+    private var lastDiagnosis = ""
 
     override init() {
         authorizationStatus = manager.authorizationStatus
@@ -67,9 +69,31 @@ final class LocationTracker: NSObject, ObservableObject {
             // iOS pauses GPS by itself while you stand still.
             onEvent?("gps", update.isStationary ? "stojí, iOS pozastavil GPS" : "pohyb, GPS běží")
         }
+        if #available(iOS 18.0, *) {
+            let diagnosis = Self.diagnosis(update)
+            if diagnosis != lastDiagnosis {
+                lastDiagnosis = diagnosis
+                // Shows in the log why a background walk went silent.
+                onEvent?("diagnostika", diagnosis.isEmpty ? "poloha bez problémů" : diagnosis)
+            }
+        }
         if let location = update.location {
             onLocation?(location)
         }
+    }
+
+    @available(iOS 18.0, *)
+    private static func diagnosis(_ update: CLLocationUpdate) -> String {
+        [
+            (update.authorizationDenied, "poloha zakázaná"),
+            (update.authorizationDeniedGlobally, "polohové služby vypnuté"),
+            (update.authorizationRestricted, "poloha omezená"),
+            (update.authorizationRequestInProgress, "čeká na povolení"),
+            (update.insufficientlyInUse, "appka není v popředí ani nemá session"),
+            (update.serviceSessionRequired, "chybí session"),
+            (update.locationUnavailable, "poloha nedostupná"),
+            (update.accuracyLimited, "jen přibližná poloha"),
+        ].filter(\.0).map(\.1).joined(separator: ", ")
     }
 
     func stopTracking() {

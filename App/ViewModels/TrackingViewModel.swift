@@ -102,13 +102,19 @@ final class TrackingViewModel: ObservableObject {
 
     init(launchedForLocation: Bool = false, demo: Bool = false) {
         self.isDemo = demo
+        // iOS gives an app it relaunched for a walk only a few seconds to
+        // take its background session back, so start location before
+        // reading anything from disk; fixes are handled once init is done.
+        let tracker = LocationTracker()
+        let resume = !demo && UserDefaults.standard.bool(forKey: Self.trackingKey)
+        if resume { tracker.startTracking() }
         let persistence = CoveragePersistence()
         let savedCounts = persistence.loadPassCounts()
 
         self.persistence = persistence
         self.coverageStore = CoverageStore(passCounts: savedCounts)
         self.passCounts = savedCounts
-        self.locationTracker = LocationTracker()
+        self.locationTracker = tracker
         let mode = UserDefaults.standard.string(forKey: Self.modeKey).flatMap(PowerPolicy.Mode.init(rawValue:)) ?? .precise
         self.mode = mode
         self.powerPolicy = PowerPolicy(mode: mode)
@@ -147,9 +153,8 @@ final class TrackingViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        if !demo, UserDefaults.standard.bool(forKey: Self.trackingKey) {
-            startTracking()
-        }
+        // Location already runs; this adds motion, the flag and the log line.
+        if resume { startTracking() }
 
         // Parsing ~13 MB of Prague streets, tagging districts and building
         // the spatial index takes a second or two; doing it here on the main
@@ -510,6 +515,14 @@ final class TrackingViewModel: ObservableObject {
         isTracking = true
         UserDefaults.standard.set(true, forKey: Self.trackingKey)
         trackLog.appendEvent("sber", "spuštěno")
+    }
+
+    /// Test of M3: ends the app the way a crash does, which iOS relaunches
+    /// for a walk (a swipe-up close it does not). Logged first, so the log
+    /// shows whether the walk came back.
+    func simulateCrash() {
+        trackLog.appendEvent("test_pad", isTracking ? "simuluji pád při nahrávání" : "simuluji pád, nenahrává se")
+        fatalError("test_pad")
     }
 
     func refreshSuggestions(limit: Int = 20) {

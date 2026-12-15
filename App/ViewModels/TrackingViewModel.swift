@@ -90,6 +90,8 @@ final class TrackingViewModel: ObservableObject {
     /// Recording was found stalled in the background; restart location the
     /// next time the app is opened.
     private var stalled = false
+    /// Recording resumed in a background launch; checked once when opened.
+    private var resumedInBackground = false
     /// iOS gives a background relaunch about 30 s with a background task.
     private static let stallCheckDelay: TimeInterval = 20
     private let walkLibrary = WalkLibrary()
@@ -168,7 +170,10 @@ final class TrackingViewModel: ObservableObject {
 
         // Location already runs; this adds motion, the flag and the log line.
         if resume { startTracking() }
-        if resume, launchedForLocation || inBackground { checkForStall() }
+        if resume, launchedForLocation || inBackground {
+            resumedInBackground = true
+            checkForStall()
+        }
 
         // Parsing ~13 MB of Prague streets, tagging districts and building
         // the spatial index takes a second or two; doing it here on the main
@@ -574,7 +579,9 @@ final class TrackingViewModel: ObservableObject {
     private func resumeIfStalled() {
         // Also when opened before the 20 s check ran: a session made in the
         // background may never work, and a restart on screen costs seconds.
-        guard isTracking, !isDemo, stalled || !locationTracker.isDelivering else { return }
+        let suspect = stalled || resumedInBackground && !locationTracker.isDelivering
+        resumedInBackground = false
+        guard isTracking, !isDemo, suspect else { return }
         stalled = false
         locationTracker.stopTracking()
         locationTracker.startTracking()

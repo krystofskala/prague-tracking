@@ -61,6 +61,13 @@ final class WalkTests: XCTestCase {
         XCTAssertEqual(walks.map(\.id), ["2026-10-25-0230", "2026-10-25-0230-2"])
     }
 
+    func testIDsDoNotDependOnThePhonesTimeZone() {
+        // No zone passed: the id is Prague time even where the machine is
+        // not (Linux CI runs in UTC, where 9:00 Prague is 08:00).
+        let walks = WalkSplitter.walks(from: stroll(from: 0, count: 100))
+        XCTAssertEqual(walks.map(\.id), ["2027-01-15-0900"], "Prague time, as before")
+    }
+
     func testGPXRoundTripKeepsSegments() {
         let walk = WalkSplitter.walks(from: stroll(from: 0, count: 100) + stroll(from: 400, count: 100, lat0: 50.0815))[0]
         let gpx = GPX.write(walk, name: "Procházka & <test>")

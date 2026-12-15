@@ -148,7 +148,11 @@ public enum WalkSplitter {
     public static let minDistance: Double = 200
     public static let maxAccuracy: Double = 50
 
-    public static func walks(from fixes: [Fix], timeZone: TimeZone = .current) -> [Walk] {
+    /// Ids are always Prague time, never the phone's current zone: abroad
+    /// every id would shift and titles, edits and notes would lose their walk.
+    public static let idTimeZone = TimeZone(identifier: "Europe/Prague")!
+
+    public static func walks(from fixes: [Fix], timeZone: TimeZone = idTimeZone) -> [Walk] {
         let usable = fixes
             .filter { $0.walking && $0.accuracy >= 0 && $0.accuracy < maxAccuracy }
             .sorted { $0.time < $1.time }
@@ -173,7 +177,7 @@ public enum WalkSplitter {
         idFormatter.dateFormat = "yyyy-MM-dd-HHmm"
         // A local minute can repeat (clocks going back in autumn); a later
         // walk with a taken id gets "-2", "-3", ... so it never overwrites
-        // the earlier note. Ids still shift if the phone's time zone changes.
+        // the earlier note.
         var taken: Set<String> = []
         return walks
             .map { Walk(id: idFormatter.string(from: $0[0][0].time), segments: $0) }

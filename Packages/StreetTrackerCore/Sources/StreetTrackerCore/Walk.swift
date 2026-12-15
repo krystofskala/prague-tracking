@@ -171,9 +171,9 @@ public enum WalkSplitter {
         idFormatter.locale = Locale(identifier: "en_US_POSIX")
         idFormatter.timeZone = timeZone
         idFormatter.dateFormat = "yyyy-MM-dd-HHmm"
-        // A local minute can repeat (clocks going back in autumn, a time zone
-        // change); a later walk with a taken id gets "-2", "-3", ... so it
-        // never overwrites the earlier note.
+        // A local minute can repeat (clocks going back in autumn); a later
+        // walk with a taken id gets "-2", "-3", ... so it never overwrites
+        // the earlier note. Ids still shift if the phone's time zone changes.
         var taken: Set<String> = []
         return walks
             .map { Walk(id: idFormatter.string(from: $0[0][0].time), segments: $0) }

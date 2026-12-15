@@ -8,6 +8,10 @@ public enum DrawnWalk {
     public static let step: Double = 4
     /// Walking pace, m/s.
     public static let speed: Double = 1.3
+    /// Drawn points are exactly where they were put. Any value under
+    /// `WalkSplitter.maxAccuracy` keeps them; 5 m is a good GPS fix, so
+    /// nothing downstream treats them as noise.
+    public static let accuracy: Double = 5
 
     /// Longest time between two strokes, so a far second stroke stays in
     /// the same walk (WalkSplitter.pause splits walks).
@@ -28,7 +32,7 @@ public enum DrawnWalk {
                     if walk < 0.1 { continue }
                     time = time.addingTimeInterval(i == 0 ? min(walk, maxStrokeGap) : walk)
                 }
-                fixes.append(Fix(time: time, coordinate: point, accuracy: 5, speed: speed, walking: true))
+                fixes.append(Fix(time: time, coordinate: point, accuracy: accuracy, speed: speed, walking: true))
                 previous = point
             }
         }
@@ -50,10 +54,15 @@ public enum DrawnWalk {
         var out = [line[0]]
         for (a, b) in zip(line, line.dropFirst()) {
             let steps = max(1, Int((Geo.distance(a, b) / step).rounded(.up)))
+            // Across the 180th meridian go the short way, not round the globe.
+            var dLon = b.longitude - a.longitude
+            if dLon > 180 { dLon -= 360 } else if dLon < -180 { dLon += 360 }
             for i in 1...steps {
                 let t = Double(i) / Double(steps)
+                var lon = a.longitude + dLon * t
+                if lon > 180 { lon -= 360 } else if lon < -180 { lon += 360 }
                 out.append(Coordinate(latitude: a.latitude + (b.latitude - a.latitude) * t,
-                                      longitude: a.longitude + (b.longitude - a.longitude) * t))
+                                      longitude: lon))
             }
         }
         return out

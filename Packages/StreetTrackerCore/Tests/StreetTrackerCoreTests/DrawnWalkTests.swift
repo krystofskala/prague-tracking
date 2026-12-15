@@ -9,7 +9,8 @@ final class DrawnWalkTests: XCTestCase {
     func testStrokeBecomesAWalkAtWalkingPace() {
         let fixes = DrawnWalk.fixes(strokes: [[a, b]], start: start)
         XCTAssertEqual(fixes.first?.time, start)
-        XCTAssertTrue(fixes.allSatisfy { $0.walking && $0.accuracy == 5 })
+        XCTAssertTrue(fixes.allSatisfy { $0.walking && $0.accuracy == DrawnWalk.accuracy })
+        XCTAssertLessThan(DrawnWalk.accuracy, WalkSplitter.maxAccuracy)
         let length = Geo.distance(a, b)
         XCTAssertEqual(fixes.last!.time.timeIntervalSince(start), length / DrawnWalk.speed, accuracy: 1)
         for (x, y) in zip(fixes, fixes.dropFirst()) {
@@ -17,6 +18,17 @@ final class DrawnWalkTests: XCTestCase {
         }
         let walks = WalkSplitter.walks(from: fixes)
         XCTAssertEqual(walks.count, 1, "333 m drawn is one walk")
+    }
+
+    func testStrokeAcrossThe180thMeridianGoesTheShortWay() {
+        let west = Coordinate(latitude: 0, longitude: 179.9998)   // ~22 m to the meridian
+        let east = Coordinate(latitude: 0, longitude: -179.9998)
+        let points = DrawnWalk.densified([west, east])
+        XCTAssertEqual(points.count, 13, "start + 44.5 m in 12 steps of under 4 m")
+        XCTAssertTrue(points.allSatisfy { abs($0.longitude) >= 179.9998 - 1e-9 && abs($0.longitude) <= 180 })
+        for (x, y) in zip(points, points.dropFirst()) {
+            XCTAssertLessThanOrEqual(Geo.distance(x, y), DrawnWalk.step + 0.01)
+        }
     }
 
     func testSecondStrokeContinuesInTimeAndShortStrokesAreSkipped() {

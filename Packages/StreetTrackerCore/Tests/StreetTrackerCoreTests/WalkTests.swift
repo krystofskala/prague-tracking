@@ -50,6 +50,17 @@ final class WalkTests: XCTestCase {
         XCTAssertEqual(walks[0].streets, ["Karlova"])
     }
 
+    func testWalksInTheSameLocalMinuteGetDistinctIDs() {
+        // 25. 10. 2026 the clocks in Prague go back at 3:00, so 2:30 happens
+        // twice: 00:30 UTC (CEST) and 01:30 UTC (CET), an hour apart.
+        let first = Date(timeIntervalSince1970: 1_792_888_200)   // 2026-10-25T00:30:00Z
+        let shift = first.timeIntervalSince(t0)
+        let fixes = stroll(from: shift, count: 100) + stroll(from: shift + 3600, count: 100, lat0: 50.09)
+
+        let walks = WalkSplitter.walks(from: fixes, timeZone: prague)
+        XCTAssertEqual(walks.map(\.id), ["2026-10-25-0230", "2026-10-25-0230-2"])
+    }
+
     func testGPXRoundTripKeepsSegments() {
         let walk = WalkSplitter.walks(from: stroll(from: 0, count: 100) + stroll(from: 400, count: 100, lat0: 50.0815))[0]
         let gpx = GPX.write(walk, name: "Procházka & <test>")

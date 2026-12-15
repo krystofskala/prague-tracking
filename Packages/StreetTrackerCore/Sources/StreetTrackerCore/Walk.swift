@@ -171,8 +171,22 @@ public enum WalkSplitter {
         idFormatter.locale = Locale(identifier: "en_US_POSIX")
         idFormatter.timeZone = timeZone
         idFormatter.dateFormat = "yyyy-MM-dd-HHmm"
+        // A local minute can repeat (clocks going back in autumn, a time zone
+        // change); a later walk with a taken id gets "-2", "-3", ... so it
+        // never overwrites the earlier note.
+        var taken: Set<String> = []
         return walks
             .map { Walk(id: idFormatter.string(from: $0[0][0].time), segments: $0) }
             .filter { $0.distanceMeters >= minDistance }
+            .map { walk in
+                var id = walk.id
+                var n = 2
+                while taken.contains(id) {
+                    id = "\(walk.id)-\(n)"
+                    n += 1
+                }
+                taken.insert(id)
+                return Walk(id: id, segments: walk.segments, drawn: walk.drawn)
+            }
     }
 }

@@ -57,8 +57,11 @@ final class LocationTracker: NSObject, ObservableObject {
                         guard let self, !Task.isCancelled else { return }
                         self.receive(update)
                     }
+                    // Stopped on purpose (stop, or restart after opening).
+                    guard !Task.isCancelled else { return }
                     self?.onEvent?("chyba", "liveUpdates skončily, spouštím znovu")
                 } catch {
+                    guard !Task.isCancelled else { return }
                     self?.onEvent?("chyba", "liveUpdates: \(error.localizedDescription), spouštím znovu")
                 }
                 guard self?.isTracking == true else { return }
@@ -69,6 +72,11 @@ final class LocationTracker: NSObject, ObservableObject {
 
     private func receive(_ update: CLLocationUpdate) {
         if update.location != nil || update.isStationary { isDelivering = true }
+        if #available(iOS 18.0, *), !update.insufficientlyInUse, !update.serviceSessionRequired {
+            // Only these two mean the session is gone; no signal (metro,
+            // indoors) still leaves recording running.
+            isDelivering = true
+        }
         if update.isStationary != wasStationary {
             wasStationary = update.isStationary
             // iOS pauses GPS by itself while you stand still.

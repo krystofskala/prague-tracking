@@ -572,7 +572,9 @@ final class TrackingViewModel: ObservableObject {
     /// Opened after a stall: start location again from the foreground,
     /// where iOS allows a new background session.
     private func resumeIfStalled() {
-        guard stalled, isTracking, !isDemo else { return }
+        // Also when opened before the 20 s check ran: a session made in the
+        // background may never work, and a restart on screen costs seconds.
+        guard isTracking, !isDemo, stalled || !locationTracker.isDelivering else { return }
         stalled = false
         locationTracker.stopTracking()
         locationTracker.startTracking()
